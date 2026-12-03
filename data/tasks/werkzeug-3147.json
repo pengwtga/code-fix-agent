@@ -1,0 +1,24 @@
+{
+  "id": "werkzeug-3147",
+  "repo": "pallets/werkzeug",
+  "base_commit": "b97e13cc74d8a45dca260d4037edd7d1f5094042",
+  "problem_statement": "FloatConverter breaks for values smaller than 0.0001\n\n`FloatConverter` uses scientific notation (`1e-05`) when building URLs with values smaller than 0.0001. This leads to URLs, that can not be resolved, as `FloatConverter` does not handle values containing letters (regex: `\\d+\\.\\d+`).\n\nThe following listing illustrates the issue:\n\n```python\nfrom werkzeug.routing import Map, Rule\nfrom werkzeug.routing.converters import FloatConverter\nimport typing as t\n\nmap = Map([\n    Rule('/<float:x>', endpoint='foo'),\n])\nmapAdapter = map.bind('bar')\n\nprint(url := mapAdapter.build('foo', values={'x': 1}), mapAdapter.test(url))\nprint(url := mapAdapter.build('foo', values={'x': 0.00001}), mapAdapter.test(url))\nprint(url := '/0.00001', mapAdapter.test(url))\n```\n\nThis leads to the following output:\n\n```\n/1.0 True\n/1e-05 False\n/0.00001 True\n```\n\nIn the second row, the generated URL can not be resolved. \n\nThere are multiple ways to fix this issue.  One could for example adjust the regex to handle these cases (`\\d+\\.\\d+(e[+-]/d+)?` instead of `\\d+\\.\\d+`). Another option would be to suppress scientific notation when building URLs:\n\n```python\nclass FixedFloatConverter(FloatConverter):\n    def to_url(self, value: t.Any) -> str:\n        return f'{self.num_convert(value):f}'\n    \nmap = Map([\n    Rule('/<ffloat:x>', endpoint='foo'),\n], converters={'ffloat': FixedFloatConverter})\nmapAdapter = map.bind('bar')\n\nprint(url := mapAdapter.build('foo', values={'x': 1}), mapAdapter.test(url))\nprint(url := mapAdapter.build('foo', values={'x': 0.00001}), mapAdapter.test(url))\nprint(url := '/0.00001', mapAdapter.test(url))\n```\n\nThis produces the desired result:\n\n```\n/1.000000 True\n/0.000010 True\n/0.00001 True\n```\n\nEnvironment:\n\n- Python version: not relevant\n- Werkzeug version: 3.1.7",
+  "test_patch": "diff --git a/tests/test_routing.py b/tests/test_routing.py\nindex ef6af18ca..303855c30 100644\n--- a/tests/test_routing.py\n+++ b/tests/test_routing.py\n@@ -487,6 +487,12 @@ def test_negative():\n     pytest.raises(NotFound, lambda: adapter.match(\"/bar/-2.0\"))\n \n \n+def test_float_no_scientific():\n+    map = r.Map([r.Rule(\"/<float:v>\", endpoint=\"a\")])\n+    adapter = map.bind(\"test.example\")\n+    assert \"e\" not in adapter.build(\"a\", {\"v\": 0.00001})\n+\n+\n def test_greedy():\n     map = r.Map(\n         [\n",
+  "gold_patch": "diff --git a/src/werkzeug/routing/converters.py b/src/werkzeug/routing/converters.py\nindex 6016a975e..348f88883 100644\n--- a/src/werkzeug/routing/converters.py\n+++ b/src/werkzeug/routing/converters.py\n@@ -210,6 +210,9 @@ class FloatConverter(NumberConverter):\n     :param max: The maximal value.\n     :param signed: Allow signed (negative) values.\n \n+    .. versionchanged:: 3.2\n+        Does not produce scientific notation.\n+\n     .. versionadded:: 0.15\n         The ``signed`` parameter.\n     \"\"\"\n@@ -226,6 +229,10 @@ def __init__(\n     ) -> None:\n         super().__init__(map, min=min, max=max, signed=signed)  # type: ignore\n \n+    def to_url(self, value: t.Any) -> str:\n+        # f format ensures no scientific notation, but forces trailing zeroes\n+        return f\"{self.num_convert(value):f}\".rstrip(\"0\")\n+\n \n class UUIDConverter(BaseConverter):\n     \"\"\"This converter only accepts UUID strings::\n",
+  "fail_to_pass": [
+    "tests/test_routing.py::test_float_no_scientific"
+  ],
+  "pass_to_pass": [],
+  "meta": {
+    "pr": 3147,
+    "issue": 3146,
+    "merged_at": "2026-04-18",
+    "validation": {
+      "before_fix": "failed",
+      "after_fix": "passed",
+      "python": "3.12",
+      "validated_at": "2026-12-03 09:48:02"
+    },
+    "validated": true
+  }
+}

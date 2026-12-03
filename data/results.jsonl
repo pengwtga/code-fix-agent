@@ -36,3 +36,8 @@
 {"id": "werkzeug-3148", "resolved": true, "reason": "", "steps": 28, "tokens": {"prompt_tokens": 412056, "completion_tokens": 17912, "calls": 28}, "regressions": 0, "patch_bytes": 3918}
 {"id": "werkzeug-3136", "resolved": true, "reason": "", "steps": 18, "tokens": {"prompt_tokens": 74128, "completion_tokens": 2637, "calls": 18}, "regressions": 0, "patch_bytes": 985}
 {"id": "werkzeug-3110", "resolved": false, "reason": "tests_fail", "steps": 26, "tokens": {"prompt_tokens": 261715, "completion_tokens": 7649, "calls": 26}, "regressions": 0, "patch_bytes": 1835}
+{"id": "werkzeug-3147", "resolved": true, "reason": "", "steps": 28, "tokens": {"prompt_tokens": 352219, "completion_tokens": 13065, "calls": 28}, "regressions": 0, "patch_bytes": 1279}
+{"id": "werkzeug-3109", "resolved": false, "reason": "tests_fail", "steps": 28, "tokens": {"prompt_tokens": 447703, "completion_tokens": 16364, "calls": 28}, "regressions": 0, "patch_bytes": 2218}
+{"id": "flask-6096", "resolved": true, "reason": "", "steps": 28, "tokens": {"prompt_tokens": 423494, "completion_tokens": 12863, "calls": 28}, "regressions": 0, "patch_bytes": 1920}
+{"id": "werkzeug-2559", "resolved": false, "reason": "tests_fail", "steps": 28, "tokens": {"prompt_tokens": 327163, "completion_tokens": 11582, "calls": 28}, "regressions": 0, "patch_bytes": 862}
+{"id": "werkzeug-2338", "resolved": false, "reason": "regression", "steps": 28, "tokens": {"prompt_tokens": 313797, "completion_tokens": 14744, "calls": 28}, "regressions": 1, "patch_bytes": 474}
