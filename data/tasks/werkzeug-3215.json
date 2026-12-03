@@ -1,0 +1,24 @@
+{
+  "id": "werkzeug-3215",
+  "repo": "pallets/werkzeug",
+  "base_commit": "1b00618e787f40dfb21eba29caf8f8be7c8e1d93",
+  "problem_statement": "Map.build() always returns an absolute URL (http://host/path) even when force_external is False and host/subdomain matching are both disabled. It should return a relative path in that case. Reproduction: a Map with host_matching=False and subdomain_matching=False should build '/' for endpoint 'index'. Also, build(external=True) must prefer server_name over the request host.",
+  "test_patch": "diff --git a/tests/test_routing.py b/tests/test_routing.py\nindex 303855c30..107f79c65 100644\n--- a/tests/test_routing.py\n+++ b/tests/test_routing.py\n@@ -1433,6 +1433,16 @@ def test_match_index(self) -> None:\n     def test_match_ignore_subdomain(self) -> None:\n         assert self._match(base_url=\"static.app.test\") == (\"index\", {})\n \n+    def test_build_relative(self) -> None:\n+        assert self._build(\"index\") == \"/\"\n+\n+    def test_build_external(self) -> None:\n+        \"\"\"server_name is used over host\"\"\"\n+        assert (\n+            self._build(\"index\", base_url=\"untrusted.test\", external=True)\n+            == \"http://app.test/\"\n+        )\n+\n \n def test_server_name_casing():\n     m = r.Map([r.Rule(\"/\", endpoint=\"index\", subdomain=\"foo\")])\n",
+  "gold_patch": "diff --git a/src/werkzeug/routing/map.py b/src/werkzeug/routing/map.py\nindex e4f3aae52..564ef55eb 100644\n--- a/src/werkzeug/routing/map.py\n+++ b/src/werkzeug/routing/map.py\n@@ -960,13 +960,10 @@ def build(\n \n         # Return a plain path if neither host or subdomain matching is enabled,\n         # or if they are enabled and the current host matches.\n-        if (\n-            not force_external\n-            and (self.map.subdomain_matching or self.map.host_matching)\n-            and (\n-                (self.map.subdomain_matching and domain_part == self.subdomain)\n-                or (self.map.host_matching and host == self.server_name)\n-            )\n+        if not force_external and (\n+            not (self.map.subdomain_matching or self.map.host_matching)\n+            or (self.map.subdomain_matching and domain_part == self.subdomain)\n+            or (self.map.host_matching and host == self.server_name)\n         ):\n             return f\"{self.script_name.rstrip('/')}/{path.lstrip('/')}\"\n \n",
+  "fail_to_pass": [
+    "tests/test_routing.py::TestNoDomainMatching::test_build_relative"
+  ],
+  "pass_to_pass": [],
+  "meta": {
+    "pr": 3215,
+    "merged_at": "2026-07-29",
+    "diff_lines": 21,
+    "validation": {
+      "before_fix": "failed",
+      "after_fix": "passed",
+      "python": "3.12",
+      "validated_at": "2026-12-02 16:45:21"
+    },
+    "validated": true
+  }
+}

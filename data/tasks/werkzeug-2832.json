@@ -1,0 +1,15 @@
+{
+  "id": "werkzeug-2832",
+  "repo": "pallets/werkzeug",
+  "base_commit": "4e5bdca7f8227d10cae828f8064fb98190ace4aa",
+  "problem_statement": "test.Client is incorrectly using isinstance check instead of issubclass\n\nThe documentation for `werkzeug.test.Client` says it expects a subclass of `TestResponse`, failing which it will construct the subclass:\r\n\r\nhttps://github.com/pallets/werkzeug/blob/5ff0a573f4b78d9724f1f063fb058fd6bc76b24d/src/werkzeug/test.py#L778-L780\r\n\r\nHowever, the implementation is using `isinstance` instead of `issubclass`:\r\n\r\nhttps://github.com/pallets/werkzeug/blob/5ff0a573f4b78d9724f1f063fb058fd6bc76b24d/src/werkzeug/test.py#L812-L817\r\n\r\nThe problem was introduced in commit 669323cf3c9c9241522e16a8a445450a0b9a55c9 ([specific lines](https://github.com/pallets/werkzeug/commit/669323cf3c9c9241522e16a8a445450a0b9a55c9#diff-e00d1f616a746837a6f12a882341f83276f8b0b2781800695c65c5b7ed041db3R847-R850)) so it's been around since the 2.0 release.",
+  "test_patch": "diff --git a/tests/test_test.py b/tests/test_test.py\nindex c7f21fa11..d317d69c9 100644\n--- a/tests/test_test.py\n+++ b/tests/test_test.py\n@@ -16,6 +16,7 @@\n from werkzeug.test import EnvironBuilder\n from werkzeug.test import run_wsgi_app\n from werkzeug.test import stream_encode_multipart\n+from werkzeug.test import TestResponse\n from werkzeug.utils import redirect\n from werkzeug.wrappers import Request\n from werkzeug.wrappers import Response\n@@ -903,3 +904,24 @@ def test_no_content_type_header_addition():\n     c = Client(no_response_headers_app)\n     response = c.open()\n     assert response.headers == Headers([(\"Content-Length\", \"8\")])\n+\n+\n+def test_client_response_wrapper():\n+    class CustomResponse(Response):\n+        pass\n+\n+    class CustomTestResponse(TestResponse, Response):\n+        pass\n+\n+    c1 = Client(Response(), CustomResponse)\n+    r1 = c1.open()\n+\n+    assert isinstance(r1, CustomResponse)\n+    assert type(r1) is not CustomResponse  # Got subclassed\n+    assert issubclass(type(r1), CustomResponse)\n+\n+    c2 = Client(Response(), CustomTestResponse)\n+    r2 = c2.open()\n+\n+    assert isinstance(r2, CustomTestResponse)\n+    assert type(r2) is CustomTestResponse  # Did not get subclassed\n",
+  "gold_patch": "diff --git a/src/werkzeug/test.py b/src/werkzeug/test.py\nindex 7b5899a97..694e5d8e5 100644\n--- a/src/werkzeug/test.py\n+++ b/src/werkzeug/test.py\n@@ -809,10 +809,12 @@ def __init__(\n \n         if response_wrapper in {None, Response}:\n             response_wrapper = TestResponse\n-        elif not isinstance(response_wrapper, TestResponse):\n+        elif response_wrapper is not None and not issubclass(\n+            response_wrapper, TestResponse\n+        ):\n             response_wrapper = type(\n                 \"WrapperTestResponse\",\n-                (TestResponse, response_wrapper),  # type: ignore\n+                (TestResponse, response_wrapper),\n                 {},\n             )\n \n",
+  "fail_to_pass": [],
+  "pass_to_pass": [],
+  "meta": {
+    "pr": 2832,
+    "issue": 2831,
+    "merged_at": "2024-03-03"
+  }
+}

@@ -1,0 +1,65 @@
+[
+  {
+    "id": "httpx-2701",
+    "repo": "encode/httpx",
+    "pr": 2701,
+    "title": "Fix for gen-delims escaping behaviour in path/query/fragment",
+    "merged_at": "2023-05-09",
+    "base_commit": "df5dbc05580a4c3225e70153729e2a306d67a472",
+    "merge_commit": "ee432c0d3098375df258b6d5844e7569080b2369",
+    "issue_numbers": [
+      2694
+    ],
+    "problem_statement": "A GET request such as `/?arr[]=1&arr[]=2` is perfectly legal and it means that you are trying to send an array of values to the endpoint.\r\n\r\nUnluckily after 0.23.3 it stopped working because requests are sent as `/?arr%5B%5D=1&arr%5B%5D=2`\r\n\r\n\r\n\r\n",
+    "test_files": [
+      "tests/test_urlparse.py"
+    ],
+    "source_files": [
+      "httpx/_urlparse.py"
+    ],
+    "diff_lines": 43,
+    "files_changed": 2
+  },
+  {
+    "id": "httpx-2671",
+    "repo": "encode/httpx",
+    "pr": 2671,
+    "title": "Fix optional percent encoding behaviour.",
+    "merged_at": "2023-04-19",
+    "base_commit": "15d09a3bbc20372cd87e48f17f7c9381c8220a0f",
+    "merge_commit": "9ae170a936df39f42a6ddf8eb2c27026e20bea7e",
+    "issue_numbers": [
+      2670
+    ],
+    "problem_statement": "Since httpx 0.24 the behavior regarding query params changed, and possibly contains a bug.\r\n\r\nUse case: passing a pre-signed storage url to some webservice which then downloads the file.\r\n\r\nThe presigned url will contain some percent-escaped sequences.\r\n\r\nWith the new httpx 0.24, when something like `client.get('http://webservice', params={\"u\": \"http://example.com?q=foo%2Fa\"}) ` is called, the query params are handed to httpx._urls.urlencode:\r\n\r\n```\r\nfrom httpx._urls import urlencode\r\nurlencode((('u', \"http://example.com?q=foo%2Fa\"),))\r\n# -> 'u=http%3A//example.com%3Fq%3Dfoo%2Fa'\r\n```\r\n\r\nThe resulting query string still has %2F in it, which should have been percent encoded as %252F\r\n\r\nHere is the same thing using python urllib.parse (which was used pre-0.24)\r\n```\r\nfrom urllib.parse import urlencode\r\nurlencode((('u', \"http://example.com?q=foo%2Fa\"),))\r\n# -> 'u=http%3A%2F%2Fexample.com%3Fq%3Dfoo%252Fa'\r\n```\r\n\r\nHere the resulting query string is correctly encoded.\r\n\r\nAnother way to look at it is as follows:\r\n\r\n```\r\nfrom urllib.parse importparse_qs\r\nfrom httpx._urls import urlencode\r\nparse_qs( urlencode((('u', \"http://example.com?q=foo%2Fa%20b%2Ac\"),)))\r\n# -> {'u': ['http://example.com?q=foo/a b*c']}\r\n# Incorrect url decoded from the query string\r\n\r\nfrom urllib.parse import urlencode\r\nparse_qs( urlencode((('u', \"http://example.com?q=foo%2Fa%20b%2Ac\"),)))\r\n# -> {'u': ['http://example.com?q=foo%2Fa%20b%2Ac']}\r\n# Correct original url decoded from the query string\r\n```",
+    "test_files": [
+      "tests/test_urlparse.py"
+    ],
+    "source_files": [
+      "httpx/_urlparse.py"
+    ],
+    "diff_lines": 46,
+    "files_changed": 2
+  },
+  {
+    "id": "httpx-2659",
+    "repo": "encode/httpx",
+    "pr": 2659,
+    "title": "fix: NO_PROXY should support IPv4, IPv6 and localhost",
+    "merged_at": "2023-04-19",
+    "base_commit": "7d7c4f15b8784e4a550d974139acfa64193b32c2",
+    "merge_commit": "15d09a3bbc20372cd87e48f17f7c9381c8220a0f",
+    "issue_numbers": [
+      2660
+    ],
+    "problem_statement": "Hi, I encountered error when my environment `no_proxy` includes IPv6 address like `::1`. It is wrongly transformed into `all://*::1` and causes urlparse error since the _urlparse.py parses the `:1` as port.\r\n\r\n![image](https://user-images.githubusercontent.com/26450272/232004919-042f07ff-dd55-4c3c-9e49-91d69c5cf3d6.png)\r\n\r\nThe `get_environment_proxies` function in **_utils.py** is responsible for parsing and mounting proxy info from system environment.\r\n\r\nhttps://github.com/encode/httpx/blob/4b5a92e88e03443c2619f0905d756b159f9f0222/httpx/_utils.py#L229-L264\r\n\r\nFor env `no_proxy`, according to [CURLOPT_NOPROXY explained](https://curl.se/libcurl/c/CURLOPT_NOPROXY.html), it should support domains, IPv4, IPv6 and the `localhost`. However, current `get_environment_proxies` function implementation only supports domains correctly as it always adds wildcard `*` in front of the `hostname`. \r\n\r\nTo fix this issue, I looked into this repo and suggest handling the `no_proxy` hostnames as domains, IPv4, IPv6 and the `localhost` seperately. I have updated the `get_environment_proxies` function in **_utils.py** and tested it.\r\n\r\nRefer to the PR: #2659 \r\n\r\nReplies and discussions are welcomed!\r\n",
+    "test_files": [
+      "tests/test_utils.py"
+    ],
+    "source_files": [
+      "httpx/_utils.py"
+    ],
+    "diff_lines": 34,
+    "files_changed": 2
+  }
+]

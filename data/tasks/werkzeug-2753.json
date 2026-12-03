@@ -1,0 +1,24 @@
+{
+  "id": "werkzeug-2753",
+  "repo": "pallets/werkzeug",
+  "base_commit": "dd1f1371d092086095bc004dfbbdf3a29c4612f0",
+  "problem_statement": "`parse_options_header` rejects q values \"0\" and \"1\"\n\nprovide an accept header such as `en;q=0` or `en;q=1` -> \r\n\r\nq values 0 or 1 are dropped.  The [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#name-quality-values) indicates that the decimal is optional however we are rejecting q values that do not contain a decimal\r\n\r\nEnvironment:\r\n\r\n- Python version: 3.11.4\r\n- Werkzeug version: 2.3.6",
+  "test_patch": "diff --git a/tests/test_http.py b/tests/test_http.py\nindex 2c6c0b29a..bbd51ba33 100644\n--- a/tests/test_http.py\n+++ b/tests/test_http.py\n@@ -776,6 +776,12 @@ def test_accept_invalid_float(value):\n     assert list(a.values()) == [\"en\"]\n \n \n+def test_accept_valid_int_one_zero():\n+    assert http.parse_accept_header(\"en;q=1\") == http.parse_accept_header(\"en;q=1.0\")\n+    assert http.parse_accept_header(\"en;q=0\") == http.parse_accept_header(\"en;q=0.0\")\n+    assert http.parse_accept_header(\"en;q=5\") == http.parse_accept_header(\"en;q=5.0\")\n+\n+\n @pytest.mark.parametrize(\"value\", [\"🯱🯲🯳\", \"+1-\", \"1-1_23\"])\n def test_range_invalid_int(value):\n     assert http.parse_range_header(value) is None\n",
+  "gold_patch": "diff --git a/src/werkzeug/_internal.py b/src/werkzeug/_internal.py\nindex 203ccf154..6ed4d3024 100644\n--- a/src/werkzeug/_internal.py\n+++ b/src/werkzeug/_internal.py\n@@ -313,7 +313,6 @@ def _decode_idna(domain: str) -> str:\n \n \n _plain_int_re = re.compile(r\"-?\\d+\", re.ASCII)\n-_plain_float_re = re.compile(r\"-?\\d+\\.\\d+\", re.ASCII)\n \n \n def _plain_int(value: str) -> int:\n@@ -329,19 +328,3 @@ def _plain_int(value: str) -> int:\n         raise ValueError\n \n     return int(value)\n-\n-\n-def _plain_float(value: str) -> float:\n-    \"\"\"Parse a float only if it is only ASCII digits and ``-``, and contains digits\n-    before and after the ``.``.\n-\n-    This disallows ``+``, ``_``, non-ASCII digits, and ``.123``, which are accepted by\n-    ``float`` but are not allowed in HTTP header values.\n-\n-    Any leading or trailing whitespace is stripped\n-    \"\"\"\n-    value = value.strip()\n-    if _plain_float_re.fullmatch(value) is None:\n-        raise ValueError\n-\n-    return float(value)\ndiff --git a/src/werkzeug/http.py b/src/werkzeug/http.py\nindex 72dc3f3eb..07d1fd496 100644\n--- a/src/werkzeug/http.py\n+++ b/src/werkzeug/http.py\n@@ -18,7 +18,6 @@\n from urllib.request import parse_http_list as _parse_list_header\n \n from ._internal import _dt_as_utc\n-from ._internal import _plain_float\n from ._internal import _plain_int\n \n if t.TYPE_CHECKING:\n@@ -614,6 +613,7 @@ def parse_options_header(value: str | None) -> tuple[str, dict[str, str]]:\n     return value, options\n \n \n+_q_value_re = re.compile(r\"-?\\d+(\\.\\d+)?\", re.ASCII)\n _TAnyAccept = t.TypeVar(\"_TAnyAccept\", bound=\"ds.Accept\")\n \n \n@@ -656,13 +656,15 @@ def parse_accept_header(\n         item, options = parse_options_header(item)\n \n         if \"q\" in options:\n-            try:\n-                # pop q, remaining options are reconstructed\n-                q = _plain_float(options.pop(\"q\"))\n-            except ValueError:\n+            # pop q, remaining options are reconstructed\n+            q_str = options.pop(\"q\").strip()\n+\n+            if _q_value_re.fullmatch(q_str) is None:\n                 # ignore an invalid q\n                 continue\n \n+            q = float(q_str)\n+\n             if q < 0 or q > 1:\n                 # ignore an invalid q\n                 continue\n",
+  "fail_to_pass": [
+    "tests/test_http.py::test_accept_valid_int_one_zero"
+  ],
+  "pass_to_pass": [],
+  "meta": {
+    "pr": 2753,
+    "issue": 2751,
+    "merged_at": "2023-08-13",
+    "validation": {
+      "before_fix": "failed",
+      "after_fix": "passed",
+      "python": "3.12",
+      "validated_at": "2026-12-02 17:21:47"
+    },
+    "validated": true
+  }
+}

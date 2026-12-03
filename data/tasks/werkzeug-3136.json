@@ -1,0 +1,24 @@
+{
+  "id": "werkzeug-3136",
+  "repo": "pallets/werkzeug",
+  "base_commit": "b913d68db5898c8f3def3c09a653aaf95abe38e5",
+  "problem_statement": "Rule.compile uses non-greedy regex to merge slashes\n\nThe following 2 lines:\n\nhttps://github.com/pallets/werkzeug/blob/64b09e734b1db8afbf770f1feb8d3cb48de157d5/src/werkzeug/routing/rules.py#L725\n\nhttps://github.com/pallets/werkzeug/blob/64b09e734b1db8afbf770f1feb8d3cb48de157d5/src/werkzeug/routing/matcher.py#L181\n\nUses a non-greedy quantifier.  But `{2,}` suggests it wants to recognize 2 or more repetitions, but `{2,}?` will only match 2 repetitions.\n\nA small test script:\n\n```python\nimport re\n\ndef _merge_slashes(url:str, re_str:str):\n  print(f'    using {repr(re_str)}:', re.sub(re_str, \"/\", url))\n\ndef merge_slashes(url:str):\n  print(f'Merge: {url}')\n  _merge_slashes(url, \"/{2,}?\")\n  _merge_slashes(url, \"/{2,}\")\n\nmerge_slashes('/path/to/foo')\nmerge_slashes('//path//to//foo')\nmerge_slashes('///path///to///foo')\nmerge_slashes('////path////to////foo')\n```\n\nwith output:\n\n```none\nMerge: /path/to/foo\n    using '/{2,}?': /path/to/foo\n    using '/{2,}': /path/to/foo\nMerge: //path//to//foo\n    using '/{2,}?': /path/to/foo\n    using '/{2,}': /path/to/foo\nMerge: ///path///to///foo\n    using '/{2,}?': //path//to//foo\n    using '/{2,}': /path/to/foo\nMerge: ////path////to////foo\n    using '/{2,}?': //path//to//foo\n    using '/{2,}': /path/to/foo\n```",
+  "test_patch": "diff --git a/tests/test_routing.py b/tests/test_routing.py\nindex 02db898d6..7ce6a9a53 100644\n--- a/tests/test_routing.py\n+++ b/tests/test_routing.py\n@@ -115,6 +115,9 @@ def test_merge_slashes_match():\n \n     assert excinfo.value.new_url.endswith(\"/yes/tail/\")\n \n+    with pytest.raises(r.RequestRedirect):\n+        adapter.match(\"//yes///tail////\")\n+\n     assert adapter.match(\"/no/tail\")[0] == \"no_tail\"\n     assert adapter.match(\"/yes/tail/\")[0] == \"yes_tail\"\n \n",
+  "gold_patch": "diff --git a/src/werkzeug/routing/matcher.py b/src/werkzeug/routing/matcher.py\nindex 1fd00efca..1f03c4608 100644\n--- a/src/werkzeug/routing/matcher.py\n+++ b/src/werkzeug/routing/matcher.py\n@@ -172,7 +172,7 @@ def _match(\n \n         if self.merge_slashes and rv is None:\n             # Try to match again, but with slashes merged\n-            path = re.sub(\"/{2,}?\", \"/\", path)\n+            path = re.sub(\"/{2,}\", \"/\", path)\n             try:\n                 rv = _match(self._root, [domain, *path.split(\"/\")], [])\n             except SlashRequired:\ndiff --git a/src/werkzeug/routing/rules.py b/src/werkzeug/routing/rules.py\nindex 9e483a54b..79716603d 100644\n--- a/src/werkzeug/routing/rules.py\n+++ b/src/werkzeug/routing/rules.py\n@@ -81,7 +81,6 @@ class RulePart:\n     re.VERBOSE,\n )\n \n-\n _PYTHON_CONSTANTS = {\"None\": None, \"True\": True, \"False\": False}\n \n \n@@ -722,7 +721,7 @@ def compile(self) -> None:\n         self._trace.append((False, \"|\"))\n         rule = self.rule\n         if self.merge_slashes:\n-            rule = re.sub(\"/{2,}?\", \"/\", self.rule)\n+            rule = re.sub(\"/{2,}\", \"/\", self.rule)\n         self._parts.extend(self._parse_rule(rule))\n \n         self._build: t.Callable[..., tuple[str, str]]\n",
+  "fail_to_pass": [
+    "tests/test_routing.py::test_merge_slashes_match"
+  ],
+  "pass_to_pass": [],
+  "meta": {
+    "pr": 3136,
+    "issue": 3121,
+    "merged_at": "2026-03-24",
+    "validation": {
+      "before_fix": "failed",
+      "after_fix": "passed",
+      "python": "3.12",
+      "validated_at": "2026-12-03 00:52:20"
+    },
+    "validated": true
+  }
+}

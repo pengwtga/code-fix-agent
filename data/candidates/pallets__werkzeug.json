@@ -1,0 +1,83 @@
+[
+  {
+    "id": "werkzeug-3215",
+    "repo": "pallets/werkzeug",
+    "pr": 3215,
+    "title": "fix boolean logic for external url",
+    "merged_at": "2026-07-29",
+    "base_commit": "1b00618e787f40dfb21eba29caf8f8be7c8e1d93",
+    "merge_commit": "9aede751e22d4f66c6027a34abb009df4240deab",
+    "issue_numbers": [],
+    "problem_statement": null,
+    "test_files": [
+      "tests/test_routing.py"
+    ],
+    "source_files": [
+      "src/werkzeug/routing/map.py"
+    ],
+    "diff_lines": 21,
+    "files_changed": 2
+  },
+  {
+    "id": "werkzeug-3129",
+    "repo": "pallets/werkzeug",
+    "pr": 3129,
+    "title": "fix trailing whitespace in WWW-Authenticate bearer",
+    "merged_at": "2026-03-23",
+    "base_commit": "795f4eaf6ef1fdc2fd1d7114c61ad384ede4322c",
+    "merge_commit": "dafe7f1e37cf78cc7f11a9706c62a23e0dba9010",
+    "issue_numbers": [
+      3127
+    ],
+    "problem_statement": null,
+    "test_files": [
+      "tests/test_http.py"
+    ],
+    "source_files": [
+      "src/werkzeug/datastructures/auth.py"
+    ],
+    "diff_lines": 8,
+    "files_changed": 3
+  },
+  {
+    "id": "werkzeug-3069",
+    "repo": "pallets/werkzeug",
+    "pr": 3069,
+    "title": "Fix typos discovered by codespell",
+    "merged_at": "2025-11-26",
+    "base_commit": "bb45f5d049078d9ee97de3a2d7f7a28b74ece7cf",
+    "merge_commit": "7d67f88e6c8ed49ab205e2b6b208aede8b9b27d7",
+    "issue_numbers": [],
+    "problem_statement": null,
+    "test_files": [
+      "tests/test_test.py",
+      "tests/test_wrappers.py"
+    ],
+    "source_files": [
+      "src/werkzeug/routing/map.py"
+    ],
+    "diff_lines": 20,
+    "files_changed": 5
+  },
+  {
+    "id": "werkzeug-2986",
+    "repo": "pallets/werkzeug",
+    "pr": 2986,
+    "title": "fix `str(request.headers)`",
+    "merged_at": "2024-11-01",
+    "base_commit": "d1f60d68ac9788aec05712aca29867abd00d5cc3",
+    "merge_commit": "64d27f79eb84880b33f4451e078dab0b49c4c2c2",
+    "issue_numbers": [
+      2985
+    ],
+    "problem_statement": null,
+    "test_files": [
+      "tests/test_datastructures.py"
+    ],
+    "source_files": [
+      "src/werkzeug/datastructures/headers.py"
+    ],
+    "diff_lines": 11,
+    "files_changed": 3
+  }
+]

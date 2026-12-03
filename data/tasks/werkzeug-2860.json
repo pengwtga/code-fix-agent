@@ -1,0 +1,24 @@
+{
+  "id": "werkzeug-2860",
+  "repo": "pallets/werkzeug",
+  "base_commit": "f516c4005c7c4510b61ae07969450771b929809d",
+  "problem_statement": "Double slashes aren't being handled correctly\n\nWhen a request is made with double slashes and merge_slashes is set to false the request is returning a 200 redirect (308). This is only true if the route is currently defined in the app. This seems to be a change in behavior starting in version 2.2.0. Previously which seems expected it was returning a 404. Checking the latest version of Werkzueg this behavior still seems to be happening (returning the redirect instead of 404).\r\n\r\n\r\n\r\nThis is a basic flask app configuration that can be used. \r\n```\r\nfrom flask import Flask\r\n\r\napp = Flask(__name__)\r\napp.url_map.merge_slashes = False\r\n\r\n\r\n@app.route('/api')\r\ndef api():\r\n    return 'Hello, World!'\r\n\r\n\r\n@app.route('/api/path')\r\ndef packages():\r\n    return 'Hello, Welcome!'\r\n\r\n\r\n```\r\n\r\nmaking this curl request returns a redirect with any version of werkzueg >=2.2.0, previously it returned a 404.\r\n\r\n```\r\ncurl http://127.0.0.1:5000/api//path\r\n```\r\n\r\nIf you make a request to a path that isn't created in the app with double slashes then it returns a 404.\r\n```\r\ncurl http://127.0.0.1:5000/api//something-else\r\n\r\n```\r\n\r\n\r\n\r\nThe request with the double slashes in the url should be returning a 404 since the merge_slashes is set to False and it shouldn't be trying to redirect.\r\n\r\n\r\nEnvironment:\r\n\r\n- Python version: 3.11\r\n- Werkzeug version: 2.2.0",
+  "test_patch": "diff --git a/tests/test_routing.py b/tests/test_routing.py\nindex 416fb4fc5..5291348c0 100644\n--- a/tests/test_routing.py\n+++ b/tests/test_routing.py\n@@ -95,6 +95,7 @@ def test_merge_slashes_match():\n             r.Rule(\"/yes/tail/\", endpoint=\"yes_tail\"),\n             r.Rule(\"/with/<path:path>\", endpoint=\"with_path\"),\n             r.Rule(\"/no//merge\", endpoint=\"no_merge\", merge_slashes=False),\n+            r.Rule(\"/no/merging\", endpoint=\"no_merging\", merge_slashes=False),\n         ]\n     )\n     adapter = url_map.bind(\"localhost\", \"/\")\n@@ -124,6 +125,9 @@ def test_merge_slashes_match():\n \n     assert adapter.match(\"/no//merge\")[0] == \"no_merge\"\n \n+    assert adapter.match(\"/no/merging\")[0] == \"no_merging\"\n+    pytest.raises(NotFound, lambda: adapter.match(\"/no//merging\"))\n+\n \n @pytest.mark.parametrize(\n     (\"path\", \"expected\"),\n",
+  "gold_patch": "diff --git a/src/werkzeug/routing/map.py b/src/werkzeug/routing/map.py\nindex 76bbe2f3b..87b83a54c 100644\n--- a/src/werkzeug/routing/map.py\n+++ b/src/werkzeug/routing/map.py\n@@ -109,7 +109,6 @@ def __init__(\n \n         self.default_subdomain = default_subdomain\n         self.strict_slashes = strict_slashes\n-        self.merge_slashes = merge_slashes\n         self.redirect_defaults = redirect_defaults\n         self.host_matching = host_matching\n \n@@ -123,6 +122,14 @@ def __init__(\n         for rulefactory in rules or ():\n             self.add(rulefactory)\n \n+    @property\n+    def merge_slashes(self) -> bool:\n+        return self._matcher.merge_slashes\n+\n+    @merge_slashes.setter\n+    def merge_slashes(self, value: bool) -> None:\n+        self._matcher.merge_slashes = value\n+\n     def is_endpoint_expecting(self, endpoint: str, *arguments: str) -> bool:\n         \"\"\"Iterate over all rules and check if the endpoint expects\n         the arguments provided.  This is for example useful if you have\ndiff --git a/src/werkzeug/routing/matcher.py b/src/werkzeug/routing/matcher.py\nindex 0d1210a67..1fd00efca 100644\n--- a/src/werkzeug/routing/matcher.py\n+++ b/src/werkzeug/routing/matcher.py\n@@ -177,7 +177,7 @@ def _match(\n                 rv = _match(self._root, [domain, *path.split(\"/\")], [])\n             except SlashRequired:\n                 raise RequestPath(f\"{path}/\") from None\n-            if rv is None:\n+            if rv is None or rv[0].merge_slashes is False:\n                 raise NoMatch(have_match_for, websocket_mismatch)\n             else:\n                 raise RequestPath(f\"{path}\")\n",
+  "fail_to_pass": [
+    "tests/test_routing.py::test_merge_slashes_match"
+  ],
+  "pass_to_pass": [],
+  "meta": {
+    "pr": 2860,
+    "issue": 2834,
+    "merged_at": "2024-03-05",
+    "validation": {
+      "before_fix": "failed",
+      "after_fix": "passed",
+      "python": "3.12",
+      "validated_at": "2026-12-02 17:30:34"
+    },
+    "validated": true
+  }
+}

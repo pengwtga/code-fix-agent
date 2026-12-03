@@ -1,0 +1,24 @@
+{
+  "id": "werkzeug-2718",
+  "repo": "pallets/werkzeug",
+  "base_commit": "d5b454ac13cce6a531b8f94ce843e1d5230cab44",
+  "problem_statement": "authorization parsing should catch base64 errors\n\n### Steps to reproduce\r\n```\r\n>>> from werkzeug.datastructures import Authorization\r\n>>> Authorization.from_header(\"Basic foo\")\r\nTraceback (most recent call last):\r\n  File \"<stdin>\", line 1, in <module>\r\n  File \"/private/tmp/.venv/lib/python3.11/site-packages/werkzeug/datastructures/auth.py\", line 109, in from_header\r\n    username, _, password = base64.b64decode(rest).decode().partition(\":\")\r\n                            ^^^^^^^^^^^^^^^^^^^^^^\r\n  File \"/opt/homebrew/Cellar/python@3.11/3.11.3/Frameworks/Python.framework/Versions/3.11/lib/python3.11/base64.py\", line 88, in b64decode\r\n    return binascii.a2b_base64(s, strict_mode=validate)\r\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\r\nbinascii.Error: Incorrect padding\r\n```\r\n\r\n### Expected behavior\r\nI would expect Werkzeug to handle this situation and return `None`.\r\n\r\n### Environment\r\n- Python version: `3.11.3`\r\n- Werkzeug version: `2.3.4`",
+  "test_patch": "diff --git a/tests/test_http.py b/tests/test_http.py\nindex 7d76775ba..65febf961 100644\n--- a/tests/test_http.py\n+++ b/tests/test_http.py\n@@ -216,6 +216,9 @@ def test_authorization_token_padding(self):\n         assert a.type == \"token\"\n         assert a.token == token\n \n+    def test_authorization_basic_incorrect_padding(self):\n+        assert Authorization.from_header(\"Basic foo\") is None\n+\n     def test_bad_authorization_header_encoding(self):\n         \"\"\"If the base64 encoded bytes can't be decoded as UTF-8\"\"\"\n         content = base64.b64encode(b\"\\xffser:pass\").decode()\n",
+  "gold_patch": "diff --git a/src/werkzeug/datastructures/auth.py b/src/werkzeug/datastructures/auth.py\nindex 709955c46..a88f8a3c3 100644\n--- a/src/werkzeug/datastructures/auth.py\n+++ b/src/werkzeug/datastructures/auth.py\n@@ -1,6 +1,7 @@\n from __future__ import annotations\n \n import base64\n+import binascii\n import typing as t\n import warnings\n from functools import wraps\n@@ -107,7 +108,7 @@ def from_header(cls, value: str | None) -> te.Self | None:\n         if scheme == \"basic\":\n             try:\n                 username, _, password = base64.b64decode(rest).decode().partition(\":\")\n-            except UnicodeError:\n+            except (binascii.Error, UnicodeError):\n                 return None\n \n             return cls(scheme, {\"username\": username, \"password\": password})\n",
+  "fail_to_pass": [
+    "tests/test_http.py::TestHTTPUtility::test_authorization_basic_incorrect_padding"
+  ],
+  "pass_to_pass": [],
+  "meta": {
+    "pr": 2718,
+    "issue": 2717,
+    "merged_at": "2023-06-02",
+    "validation": {
+      "before_fix": "failed",
+      "after_fix": "passed",
+      "python": "3.12",
+      "validated_at": "2026-12-02 17:12:37"
+    },
+    "validated": true
+  }
+}
